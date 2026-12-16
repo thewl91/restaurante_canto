@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Caixa do Restaurante — Canto do Sabor</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<style>
+  * { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #111417; color: #f2f4f6; min-height: 100vh; }
+  .hidden { display: none !important; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 14px 150px; }
+  .card { background: #1a1e23; border: 1px solid rgba(255,255,255,.09); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  h1 { font-size: 26px; margin: 6px 0 2px; }
+  h2 { font-size: 19px; margin: 4px 0 12px; }
+  .sub { color: #9aa4ae; font-size: 14px; margin: 0 0 14px; }
+  label { display: block; font-size: 13px; color: #c6ced6; margin: 12px 0 5px; font-weight: 600; }
+  input, select { width: 100%; padding: 14px; font-size: 17px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: #0d0f12; color: #fff; }
+  .btn { display: block; width: 100%; padding: 16px; font-size: 18px; font-weight: 800; border: 0; border-radius: 14px; cursor: pointer; margin-top: 14px; }
+  .btn-primary { background: #e8b33c; color: #1a1405; }
+  .btn-green { background: #1faa59; color: #fff; }
+  .btn-ghost { background: #262c33; color: #e8edf1; }
+  .btn-red { background: #c62828; color: #fff; }
+  .btn:active { transform: scale(.98); }
+  .erro { background: #4a1414; border: 1px solid #e05252; color: #ffd7d7; padding: 12px; border-radius: 12px; font-size: 14px; margin-top: 12px; white-space: pre-wrap; }
+  .ok { background: #123d24; border: 1px solid #2fbf71; color: #c9f5da; padding: 12px; border-radius: 12px; font-size: 14px; margin-top: 12px; white-space: pre-wrap; }
+  .aviso { background: #3d2f0d; border: 1px solid #e8b33c; color: #ffe9b8; padding: 10px 12px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+  .tab { flex: 1; min-width: 70px; padding: 13px 6px; text-align: center; font-weight: 800; font-size: 15px; border-radius: 12px; background: #262c33; color: #c6ced6; border: 0; cursor: pointer; }
+  .tab.ativa { background: #e8b33c; color: #1a1405; }
+  .pedidos { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; }
+  .chip { flex: 0 0 auto; padding: 10px 14px; border-radius: 999px; background: #262c33; color: #dfe6ec; border: 2px solid transparent; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .chip.ativo { border-color: #e8b33c; background: #33302a; }
+  .chip .pausado { color: #ffb020; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .produto { position: relative; background: #1a1e23; border: 2px solid rgba(255,255,255,.09); border-radius: 18px; overflow: hidden; cursor: pointer; user-select: none; }
+  .produto:active { transform: scale(.98); }
+  .produto.com-itens { border-color: #1faa59; }
+  .produto img { width: 100%; height: 120px; object-fit: cover; display: block; background: #262c33; }
+  .produto .sem-foto { height: 120px; display: flex; align-items: center; justify-content: center; font-size: 52px; background: #262c33; }
+  .produto .info { padding: 10px 12px 12px; }
+  .produto .nome { font-weight: 800; font-size: 17px; line-height: 1.2; }
+  .produto .preco { color: #e8b33c; font-weight: 800; font-size: 16px; margin-top: 3px; }
+  .produto .qtd { position: absolute; top: 8px; left: 8px; background: #1faa59; color: #fff; font-weight: 900; font-size: 20px; min-width: 40px; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0 10px; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  .produto .menos { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 999px; border: 0; background: #c62828; color: #fff; font-size: 28px; font-weight: 900; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  .barra { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(13,15,18,.97); border-top: 1px solid rgba(255,255,255,.12); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  .barra-inner { max-width: 760px; margin: 0 auto; }
+  .total-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .total { font-size: 34px; font-weight: 900; white-space: nowrap; }
+  .timer { font-size: 13px; color: #9aa4ae; text-align: right; }
+  .timer.pausado { color: #ffb020; font-weight: 800; }
+  .pagamentos { display: flex; gap: 8px; margin: 8px 0; }
+  .pag { flex: 1; padding: 12px 4px; border-radius: 12px; border: 2px solid rgba(255,255,255,.14); background: #1a1e23; color: #dfe6ec; font-weight: 800; font-size: 15px; cursor: pointer; }
+  .pag.ativo { border-color: #1faa59; background: #123d24; color: #c9f5da; }
+  .acoes { display: flex; gap: 8px; }
+  .acoes .btn { margin-top: 0; padding: 15px 6px; font-size: 16px; }
+  .linha { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.07); font-size: 15px; }
+  .linha:last-child { border-bottom: 0; }
+  .venda { padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .venda .quando { color: #e8b33c; font-weight: 800; font-size: 14px; }
+  .venda .itens { color: #c6ced6; font-size: 14px; margin-top: 2px; }
+  .periodos { display: flex; gap: 8px; margin-bottom: 12px; }
+  .mini { font-size: 13px; color: #9aa4ae; }
+  .prod-linha { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .prod-linha img, .prod-linha .sem-foto { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: #262c33; display: flex; align-items: center; justify-content: center; font-size: 26px; flex: 0 0 auto; }
+  .prod-linha .grow { flex: 1; }
+  .btn-mini { padding: 10px 14px; border-radius: 10px; border: 0; font-weight: 800; cursor: pointer; background: #262c33; color: #e8edf1; }
+  textarea { width: 100%; min-height: 220px; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: #0d0f12; color: #fff; font-size: 14px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+  .modal-box { background: #1a1e23; width: 100%; max-width: 760px; max-height: 92vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #123d24; border: 1px solid #2fbf71; color: #eafff1; font-weight: 800; padding: 13px 20px; border-radius: 999px; z-index: 60; box-shadow: 0 8px 30px rgba(0,0,0,.55); max-width: 92vw; text-align: center; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast hidden"></div>
+
+<!-- ============ PRIMEIRA ABERTURA / CONFIGURAÇÃO ============ -->
+<div id="screen-setup" class="wrap hidden">
+  <h1>🧾 Caixa do Restaurante</h1>
+  <p class="sub">Primeira abertura: crie o acesso do dono e o PIN do caixa. As senhas ficam guardadas no banco de dados (nunca no código) e o e-mail serve para recuperar a senha do dono.</p>
+  <div class="card">
+    <h2>👑 Dono (relatórios e cadastro)</h2>
+    <label>E-mail do dono (para recuperar a senha)</label>
+    <input id="setup-email" type="email" autocomplete="email" placeholder="seuemail@exemplo.com" />
+    <label>Senha do dono</label>
+    <input id="setup-senha" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" />
+    <label>Repita a senha do dono</label>
+    <input id="setup-senha2" type="password" autocomplete="new-password" />
+  </div>
+  <div class="card">
+    <h2>🧑‍🍳 Caixa (atendentes)</h2>
+    <label>PIN do caixa (4 a 8 números, diferente da senha do dono)</label>
+    <input id="setup-pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Ex.: 123456" />
+    <label>Repita o PIN do caixa</label>
+    <input id="setup-pin2" type="password" inputmode="numeric" autocomplete="new-password" />
+    <button id="btn-setup" class="btn btn-primary">Criar acesso e começar</button>
+    <div id="setup-erro" class="erro hidden"></div>
+  </div>
+</div>
+
+<!-- ============ LOGIN ============ -->
+<div id="screen-login" class="wrap hidden">
+  <h1>🧾 Caixa do Restaurante</h1>
+  <p class="sub">Canto do Sabor — quem vai usar agora?</p>
+  <div id="login-aviso-local" class="aviso hidden">⚠️ Sem conexão com o banco de dados. Modo local neste aparelho: os dados ficam só aqui até a conexão voltar.</div>
+  <div class="tabs">
+    <button id="tab-login-caixa" class="tab ativa">🧑‍🍳 Atendente</button>
+    <button id="tab-login-dono" class="tab">👑 Dono</button>
+  </div>
+  <div id="login-caixa" class="card">
+    <label>PIN do caixa</label>
+    <input id="login-pin" type="password" inputmode="numeric" placeholder="Digite o PIN" />
+    <button id="btn-login-pin" class="btn btn-green">Entrar no caixa</button>
+  </div>
+  <div id="login-dono" class="card hidden">
+    <label>E-mail do dono</label>
+    <input id="login-email" type="email" autocomplete="email" />
+    <label>Senha do dono</label>
+    <input id="login-senha" type="password" autocomplete="current-password" />
+    <button id="btn-login-dono" class="btn btn-primary">Entrar como dono</button>
+    <button id="btn-esqueci" class="btn btn-ghost">Esqueci minha senha (receber e-mail)</button>
+  </div>
+  <div id="login-erro" class="erro hidden"></div>
+  <div id="login-ok" class="ok hidden"></div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="screen-app" class="wrap hidden">
+  <h1>🧾 Caixa do Restaurante</h1>
+  <p class="sub" id="app-quem"></p>
+  <div id="app-aviso-local" class="aviso hidden">⚠️ Modo local: sem conexão com o banco de dados, as vendas ficam salvas só neste aparelho.</div>
+  <div class="tabs" id="app-tabs">
+    <button class="tab ativa" data-aba="caixa">🧾 Caixa</button>
+    <button class="tab dono-only hidden" data-aba="relatorios">📊 Relatórios</button>
+    <button class="tab dono-only hidden" data-aba="produtos">🍽️ Produtos</button>
+    <button class="tab dono-only hidden" data-aba="ajustes">⚙️ Ajustes</button>
+    <button class="tab" id="btn-sair">Sair</button>
+  </div>
+
+  <!-- CAIXA -->
+  <div id="aba-caixa">
+    <div class="pedidos" id="pedidos-chips"></div>
+    <div id="grade-produtos" class="grade"></div>
+    <div id="sem-produtos" class="card hidden">
+      <h2>Nenhum produto cadastrado ainda</h2>
+      <p class="sub">O dono precisa entrar com e-mail e senha e cadastrar os produtos na aba 🍽️ Produtos (nome, preço e foto).</p>
+    </div>
+  </div>
+
+  <!-- RELATÓRIOS -->
+  <div id="aba-relatorios" class="hidden">
+    <div class="periodos">
+      <button class="tab ativa" data-periodo="1">Hoje</button>
+      <button class="tab" data-periodo="7">7 dias</button>
+      <button class="tab" data-periodo="30">30 dias</button>
+    </div>
+    <div class="card">
+      <div class="linha"><span>Total vendido</span><strong id="rel-total">R$ 0,00</strong></div>
+      <div class="linha"><span>Número de vendas</span><strong id="rel-qtd">0</strong></div>
+      <div class="linha"><span>Ticket médio</span><strong id="rel-ticket">R$ 0,00</strong></div>
+    </div>
+    <div class="card"><h2>Por forma de pagamento</h2><div id="rel-pagamentos"></div></div>
+    <div class="card"><h2>Por produto</h2><div id="rel-produtos"></div></div>
+    <div class="card"><h2>Vendas (dia e horário)</h2><div id="rel-vendas"></div></div>
+    <button id="btn-fechar-dia" class="btn btn-primary">🌙 Fechar o dia e gerar relatório</button>
+  </div>
+
+  <!-- PRODUTOS -->
+  <div id="aba-produtos" class="hidden">
+    <div class="card">
+      <h2 id="prod-form-titulo">➕ Cadastrar produto</h2>
+      <label>Nome do produto</label>
+      <input id="prod-nome" placeholder="Ex.: PF do dia" />
+      <label>Preço (R$)</label>
+      <input id="prod-preco" inputmode="decimal" placeholder="Ex.: 18,00" />
+      <label>Foto do produto (galeria ou câmera)</label>
+      <input id="prod-foto" type="file" accept="image/*" />
+      <div id="prod-foto-preview" style="margin-top:10px"></div>
+      <button id="btn-salvar-produto" class="btn btn-green">Salvar produto</button>
+      <button id="btn-cancelar-produto" class="btn btn-ghost hidden">Cancelar edição</button>
+      <div id="prod-erro" class="erro hidden"></div>
+    </div>
+    <div class="card"><h2>Produtos cadastrados</h2><div id="lista-produtos"></div></div>
+  </div>
+
+  <!-- AJUSTES -->
+  <div id="aba-ajustes" class="hidden">
+    <div class="card">
+      <h2>⏱️ Finalização automática</h2>
+      <label>Pedido parado finaliza sozinho depois de (segundos)</label>
+      <input id="aj-auto-sec" inputmode="numeric" />
+      <label>Horário de fechamento automático do dia (vazio = desligado)</label>
+      <input id="aj-close-time" type="time" />
+      <button id="btn-salvar-ajustes" class="btn btn-green">Salvar ajustes</button>
+      <div id="aj-ok" class="ok hidden"></div>
+    </div>
+    <div class="card">
+      <h2>🧑‍🍳 Trocar PIN do caixa</h2>
+      <label>Novo PIN (4 a 8 números)</label>
+      <input id="aj-novo-pin" type="password" inputmode="numeric" />
+      <button id="btn-trocar-pin" class="btn btn-ghost">Trocar PIN do caixa</button>
+    </div>
+    <div class="card">
+      <h2>👑 Trocar senha do dono</h2>
+      <p class="sub">Você também pode trocar pelo e-mail de recuperação na tela de entrada ("Esqueci minha senha").</p>
+      <label>Nova senha do dono</label>
+      <input id="aj-nova-senha" type="password" autocomplete="new-password" />
+      <button id="btn-trocar-senha" class="btn btn-ghost">Trocar senha do dono</button>
+      <div id="aj-senha-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- BARRA DO PEDIDO -->
+<div id="barra-pedido" class="barra hidden">
+  <div class="barra-inner">
+    <div class="total-linha">
+      <div>
+        <div class="mini" id="barra-pedido-nome">Pedido 1</div>
+        <div class="total" id="barra-total">R$ 0,00</div>
+      </div>
+      <div class="timer" id="barra-timer"></div>
+    </div>
+    <div class="pagamentos">
+      <button class="pag" data-pag="Dinheiro">💵 Dinheiro</button>
+      <button class="pag" data-pag="Pix">⚡ Pix</button>
+      <button class="pag" data-pag="Cartão">💳 Cartão</button>
+    </div>
+    <div class="acoes">
+      <button id="btn-novo-pedido" class="btn btn-ghost">➕ Novo pedido</button>
+      <button id="btn-pausar" class="btn btn-ghost">⏸️ Pausar venda</button>
+      <button id="btn-finalizar" class="btn btn-green">✅ Finalizar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RELATÓRIO DO FECHAMENTO -->
+<div id="modal-relatorio" class="modal hidden">
+  <div class="modal-box">
+    <h2>🌙 Relatório do fechamento</h2>
+    <textarea id="relatorio-texto" readonly></textarea>
+    <button id="btn-copiar-relatorio" class="btn btn-primary">📋 Copiar relatório</button>
+    <button id="btn-whats-relatorio" class="btn btn-green">💬 Enviar no WhatsApp</button>
+    <button id="btn-fechar-modal" class="btn btn-ghost">Fechar</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+var FIREBASE_CONFIG = { apiKey: "AIzaSyBgg_bW_Q6Zq2sK_-iWS4LNRqhFEPX-KHQ", authDomain: "golagolwl.firebaseapp.com", databaseURL: "https://golagolwl-default-rtdb.firebaseio.com", projectId: "golagolwl", storageBucket: "golagolwl.firebasestorage.app", messagingSenderId: "451164616996", appId: "1:451164616996:web:8c1b6bd3edfbe03f885bb1" };
+var CAIXA_PATH = "caixa";
+function $(id) { return document.getElementById(id); }
+function show(id) { $(id).classList.remove("hidden"); }
+function hide(id) { $(id).classList.add("hidden"); }
+function dinheiro(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ","); }
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function diaDe(ts) { var d = new Date(ts); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function diaBonito(dia) { var p = dia.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
+function horaDe(ts) { var d = new Date(ts); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()); }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+var toastTimer = null;
+function toast(msg) {
+  var t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.add("hidden"); }, 3200);
+}
+function mostrarErro(id, msg) { var e = $(id); e.textContent = msg; e.classList.remove("hidden"); }
+function limparMsg(id) { $(id).classList.add("hidden"); $(id).textContent = ""; }
+
+function saltAleatorio() {
+  var a = new Uint8Array(16);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+  else for (var i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256);
+  var s = ""; for (var j = 0; j < 16; j++) s += ("0" + a[j].toString(16)).slice(-2);
+  return s;
+}
+function hashTexto(texto) {
+  if (window.crypto && crypto.subtle && window.TextEncoder) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto)).then(function (buf) {
+      var b = new Uint8Array(buf), s = "";
+      for (var i = 0; i < b.length; i++) s += ("0" + b[i].toString(16)).slice(-2);
+      return s;
+    });
+  }
+  var h1 = 0x811c9dc5, h2 = 0x01000193, i, c;
+  for (i = 0; i < texto.length; i++) { c = texto.charCodeAt(i); h1 = ((h1 ^ c) * 0x01000193) >>> 0; h2 = ((h2 + c) * 31) >>> 0; }
+  return Promise.resolve("fnv" + h1.toString(16) + h2.toString(16));
+}
+function hashPin(pin, salt) { return hashTexto(salt + ":" + pin); }
+
+/* ================= Camada de dados =================
+   Firebase Realtime Database em /caixa/* quando disponível.
+   Sem internet/SDK: modo local (localStorage) só neste aparelho. */
+var MODO_LOCAL = !(typeof firebase !== "undefined" && firebase.database && firebase.auth);
+var db = null, auth = null;
+if (!MODO_LOCAL) {
+  try {
+    if (!firebase.apps || firebase.apps.length === 0) firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.database();
+    auth = firebase.auth();
+  } catch (e) { MODO_LOCAL = true; }
+}
+function refCaixa(sub) { return db.ref(CAIXA_PATH + (sub ? "/" + sub : "")); }
+
+/* --- armazenamento local (fallback) --- */
+var LS_KEY = "caixa_restaurante_local_v1";
+function lsLer() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { return {}; }
+}
+function lsGravar(obj) { try { localStorage.setItem(LS_KEY, JSON.stringify(obj)); } catch (e) {} }
+var localListeners = [];
+function lsEmitir() { localListeners.forEach(function (fn) { fn(lsLer()); }); }
+
+/* Config pública mínima (para saber se já configurou e validar PIN).
+   Nenhuma senha em texto puro: só hash do PIN com salt. */
+var configAtual = null;      // { configurado, pinHash, pinSalt, autoFinalizeSec, closeTime }
+var configDono = null;       // { ownerEmail, criadoEm } (só dono autenticado lê)
+var produtos = {};           // id -> produto
+var vendas = {};             // id -> venda
+var fechamentos = {};        // dia -> fechamento
+
+function ouvirDados() {
+  if (MODO_LOCAL) {
+    var aplicar = function (dados) {
+      configAtual = dados.publico || null;
+      configDono = dados.config || null;
+      produtos = dados.produtos || {};
+      vendas = dados.vendas || {};
+      fechamentos = dados.fechamentos || {};
+      aoDadosMudarem();
+    };
+    localListeners.push(aplicar);
+    aplicar(lsLer());
+    return;
+  }
+  refCaixa("publico").on("value", function (snap) {
+    configAtual = snap.val();
+    aoDadosMudarem();
+  }, function () { aoDadosMudarem(); });
+  refCaixa("produtos").on("value", function (snap) { produtos = snap.val() || {}; renderProdutos(); renderListaProdutos(); });
+  refCaixa("vendas").limitToLast(3000).on("value", function (snap) { vendas = snap.val() || {}; renderRelatorios(); });
+  refCaixa("fechamentos").on("value", function (snap) { fechamentos = snap.val() || {}; });
+}
+function ouvirConfigDono() {
+  if (MODO_LOCAL) return;
+  refCaixa("config").on("value", function (snap) { configDono = snap.val(); });
+}
+function gravarPublico(pub) {
+  if (MODO_LOCAL) { var d = lsLer(); d.publico = pub; lsGravar(d); lsEmitir(); return Promise.resolve(); }
+  return refCaixa("publico").set(pub);
+}
+function gravarConfigDono(cfg) {
+  if (MODO_LOCAL) { var d = lsLer(); d.config = cfg; lsGravar(d); lsEmitir(); return Promise.resolve(); }
+  return refCaixa("config").set(cfg);
+}
+function gravarProduto(id, prod) {
+  if (MODO_LOCAL) { var d = lsLer(); d.produtos = d.produtos || {}; d.produtos[id] = prod; lsGravar(d); lsEmitir(); return Promise.resolve(); }
+  return refCaixa("produtos/" + id).set(prod);
+}
+function apagarProduto(id) {
+  if (MODO_LOCAL) { var d = lsLer(); if (d.produtos) delete d.produtos[id]; lsGravar(d); lsEmitir(); return Promise.resolve(); }
+  return refCaixa("produtos/" + id).remove();
+}
+function gravarVenda(venda) {
+  if (MODO_LOCAL) {
+    var d = lsLer(); d.vendas = d.vendas || {};
+    d.vendas["v" + venda.criadoEm + Math.floor(Math.random() * 100000)] = venda;
+    lsGravar(d); lsEmitir(); return Promise.resolve();
+  }
+  return refCaixa("vendas").push(venda);
+}
+function gravarFechamento(dia, dados) {
+  if (MODO_LOCAL) { var d = lsLer(); d.fechamentos = d.fechamentos || {}; d.fechamentos[dia] = dados; lsGravar(d); lsEmitir(); return Promise.resolve(); }
+  return refCaixa("fechamentos/" + dia).set(dados);
+}
+function novoId() { return "p" + Date.now().toString(36) + Math.floor(Math.random() * 100000).toString(36); }
+
+/* ================= Autenticação =================
+   Dono: Firebase Auth e-mail/senha (recuperação por e-mail).
+   Atendente: PIN validado contra o hash no banco; sessão anônima
+   do Firebase (se habilitada) para poder gravar as vendas. */
+var sessao = null; // { tipo: "dono" | "caixa", email: "" }
+function erroAuthAmigavel(e) {
+  var code = e && e.code ? e.code : "";
+  if (code === "auth/operation-not-allowed") {
+    return "O login por e-mail/senha ainda não está ativado no Firebase.\n\nPara ativar (só uma vez):\n1) Abra console.firebase.google.com e entre no projeto golagolwl\n2) Menu Authentication > Sign-in method\n3) Ative \"E-mail/senha\" e também \"Anônimo\"\n4) Volte aqui e tente de novo.";
+  }
+  if (code === "auth/email-already-in-use") return "Esse e-mail já tem conta. Use a tela de entrada do dono ou \"Esqueci minha senha\".";
+  if (code === "auth/invalid-email") return "E-mail inválido. Confira e tente de novo.";
+  if (code === "auth/weak-password") return "Senha fraca: use pelo menos 6 caracteres.";
+  if (code === "auth/wrong-password" || code === "auth/invalid-credential" || code === "auth/user-not-found") return "E-mail ou senha incorretos.";
+  if (code === "auth/network-request-failed") return "Sem internet. Confira a conexão e tente de novo.";
+  if (code === "auth/requires-recent-login") return "Por segurança, saia e entre de novo como dono para trocar a senha.";
+  return "Erro: " + (e && e.message ? e.message : code || "desconhecido");
+}
+function criarContaDono(email, senha) {
+  if (MODO_LOCAL) {
+    return hashTexto("dono-local:" + email.toLowerCase() + ":" + senha).then(function (h) {
+      var d = lsLer(); d.donoLocal = { email: email, hash: h }; lsGravar(d);
+    });
+  }
+  return auth.createUserWithEmailAndPassword(email, senha);
+}
+function entrarDono(email, senha) {
+  if (MODO_LOCAL) {
+    var d = lsLer();
+    if (!d.donoLocal || d.donoLocal.email.toLowerCase() !== email.toLowerCase()) return Promise.reject(new Error("E-mail ou senha incorretos."));
+    return hashTexto("dono-local:" + email.toLowerCase() + ":" + senha).then(function (h) {
+      if (h !== d.donoLocal.hash) throw new Error("E-mail ou senha incorretos.");
+    });
+  }
+  return auth.signInWithEmailAndPassword(email, senha);
+}
+function recuperarSenha(email) {
+  if (MODO_LOCAL) return Promise.reject(new Error("Modo local sem internet: a recuperação por e-mail funciona quando o programa estiver conectado ao Firebase."));
+  return auth.sendPasswordResetEmail(email);
+}
+function entrarAnonimo() {
+  if (MODO_LOCAL || !auth) return Promise.resolve();
+  if (auth.currentUser) return Promise.resolve();
+  return auth.signInAnonymously().catch(function () { /* regras abertas ou anônimo desligado: segue mesmo assim */ });
+}
+function trocarSenhaDono(novaSenha) {
+  if (MODO_LOCAL) {
+    var d = lsLer();
+    if (!d.donoLocal) return Promise.reject(new Error("Conta do dono não encontrada neste aparelho."));
+    return hashTexto("dono-local:" + d.donoLocal.email.toLowerCase() + ":" + novaSenha).then(function (h) {
+      d.donoLocal.hash = h; lsGravar(d);
+    });
+  }
+  if (!auth.currentUser) return Promise.reject(new Error("Entre como dono para trocar a senha."));
+  return auth.currentUser.updatePassword(novaSenha);
+}
+function sair() {
+  sessao = null;
+  var fim = function () { mostrarTelaLogin(); };
+  if (!MODO_LOCAL && auth) auth.signOut().then(fim).catch(fim);
+  else fim();
+}
+/* ================= Telas ================= */
+var primeiraCarga = true;
+function esconderTelas() { hide("screen-setup"); hide("screen-login"); hide("screen-app"); hide("barra-pedido"); }
+function mostrarTelaSetup() { esconderTelas(); show("screen-setup"); }
+function mostrarTelaLogin() {
+  esconderTelas(); show("screen-login");
+  if (MODO_LOCAL) show("login-aviso-local"); else hide("login-aviso-local");
+  limparMsg("login-erro"); limparMsg("login-ok");
+}
+function mostrarApp() {
+  esconderTelas(); show("screen-app");
+  var dono = sessao && sessao.tipo === "dono";
+  $("app-quem").textContent = dono ? "👑 Dono" + (sessao.email ? " — " + sessao.email : "") : "🧑‍🍳 Atendente (caixa)";
+  var els = document.querySelectorAll(".dono-only");
+  for (var i = 0; i < els.length; i++) { if (dono) els[i].classList.remove("hidden"); else els[i].classList.add("hidden"); }
+  if (MODO_LOCAL) show("app-aviso-local"); else hide("app-aviso-local");
+  trocarAba("caixa");
+  renderProdutos(); renderListaProdutos(); renderRelatorios(); preencherAjustes();
+}
+function aoDadosMudarem() {
+  renderProdutos(); renderListaProdutos(); renderRelatorios(); preencherAjustes();
+  if (!primeiraCarga) return;
+  /* Decide a primeira tela só depois de saber se já foi configurado.
+     No Firebase, espera a primeira leitura de /caixa/publico. */
+  if (configAtual === null && !MODO_LOCAL && !dadosChegaram) return;
+  primeiraCarga = false;
+  if (!configAtual || !configAtual.configurado) mostrarTelaSetup();
+  else mostrarTelaLogin();
+}
+var dadosChegaram = false;
+setTimeout(function () {
+  /* Se o banco não responder em 6s, mostra a tela mesmo assim. */
+  if (primeiraCarga) { dadosChegaram = true; aoDadosMudarem(); }
+}, 6000);
+
+/* --- primeira abertura --- */
+$("btn-setup").addEventListener("click", function () {
+  limparMsg("setup-erro");
+  var email = $("setup-email").value.trim();
+  var senha = $("setup-senha").value, senha2 = $("setup-senha2").value;
+  var pin = $("setup-pin").value.trim(), pin2 = $("setup-pin2").value.trim();
+  if (!email || email.indexOf("@") < 1) return mostrarErro("setup-erro", "Informe um e-mail válido do dono (é para recuperar a senha).");
+  if (senha.length < 6) return mostrarErro("setup-erro", "A senha do dono precisa de pelo menos 6 caracteres.");
+  if (senha !== senha2) return mostrarErro("setup-erro", "As senhas do dono não conferem.");
+  if (!/^\d{4,8}$/.test(pin)) return mostrarErro("setup-erro", "O PIN do caixa deve ter de 4 a 8 números.");
+  if (pin !== pin2) return mostrarErro("setup-erro", "Os PINs do caixa não conferem.");
+  if (pin === senha) return mostrarErro("setup-erro", "O PIN do caixa precisa ser diferente da senha do dono.");
+  var btn = $("btn-setup"); btn.disabled = true; btn.textContent = "Criando...";
+  var salt = saltAleatorio();
+  criarContaDono(email, senha).then(function () {
+    return hashPin(pin, salt);
+  }).then(function (pinHash) {
+    return gravarPublico({ configurado: true, pinHash: pinHash, pinSalt: salt, autoFinalizeSec: 60, closeTime: "" });
+  }).then(function () {
+    return gravarConfigDono({ ownerEmail: email, criadoEm: Date.now() });
+  }).then(function () {
+    sessao = { tipo: "dono", email: email };
+    ouvirConfigDono();
+    toast("✅ Acesso criado! Cadastre os produtos.");
+    mostrarApp();
+  }).catch(function (e) {
+    mostrarErro("setup-erro", erroAuthAmigavel(e));
+  }).then(function () { btn.disabled = false; btn.textContent = "Criar acesso e começar"; });
+});
+
+/* --- login --- */
+$("tab-login-caixa").addEventListener("click", function () {
+  $("tab-login-caixa").classList.add("ativa"); $("tab-login-dono").classList.remove("ativa");
+  show("login-caixa"); hide("login-dono");
+});
+$("tab-login-dono").addEventListener("click", function () {
+  $("tab-login-dono").classList.add("ativa"); $("tab-login-caixa").classList.remove("ativa");
+  show("login-dono"); hide("login-caixa");
+});
+$("btn-login-pin").addEventListener("click", function () {
+  limparMsg("login-erro");
+  var pin = $("login-pin").value.trim();
+  if (!configAtual || !configAtual.pinHash) return mostrarErro("login-erro", "Programa ainda não configurado. O dono precisa fazer a primeira abertura.");
+  hashPin(pin, configAtual.pinSalt).then(function (h) {
+    if (h !== configAtual.pinHash) { mostrarErro("login-erro", "PIN incorreto."); return; }
+    return entrarAnonimo().then(function () {
+      sessao = { tipo: "caixa", email: "" };
+      $("login-pin").value = "";
+      mostrarApp();
+    });
+  });
+});
+$("btn-login-dono").addEventListener("click", function () {
+  limparMsg("login-erro"); limparMsg("login-ok");
+  var email = $("login-email").value.trim(), senha = $("login-senha").value;
+  if (!email || !senha) return mostrarErro("login-erro", "Informe e-mail e senha do dono.");
+  entrarDono(email, senha).then(function () {
+    sessao = { tipo: "dono", email: email };
+    $("login-senha").value = "";
+    ouvirConfigDono();
+    mostrarApp();
+  }).catch(function (e) { mostrarErro("login-erro", erroAuthAmigavel(e)); });
+});
+$("btn-esqueci").addEventListener("click", function () {
+  limparMsg("login-erro"); limparMsg("login-ok");
+  var email = $("login-email").value.trim();
+  if (!email || email.indexOf("@") < 1) return mostrarErro("login-erro", "Digite o e-mail do dono acima e toque de novo em \"Esqueci minha senha\".");
+  recuperarSenha(email).then(function () {
+    var ok = $("login-ok");
+    ok.textContent = "📧 E-mail de recuperação enviado para " + email + ". Abra o e-mail, crie uma senha nova e volte aqui para entrar.";
+    ok.classList.remove("hidden");
+  }).catch(function (e) { mostrarErro("login-erro", erroAuthAmigavel(e)); });
+});
+$("btn-sair").addEventListener("click", sair);
+
+/* --- abas --- */
+function trocarAba(aba) {
+  var tabs = document.querySelectorAll("#app-tabs .tab[data-aba]");
+  for (var i = 0; i < tabs.length; i++) {
+    if (tabs[i].getAttribute("data-aba") === aba) tabs[i].classList.add("ativa");
+    else tabs[i].classList.remove("ativa");
+  }
+  ["caixa", "relatorios", "produtos", "ajustes"].forEach(function (a) {
+    if (a === aba) show("aba-" + a); else hide("aba-" + a);
+  });
+  if (aba === "caixa") show("barra-pedido"); else hide("barra-pedido");
+  if (aba === "relatorios") renderRelatorios();
+}
+document.querySelectorAll("#app-tabs .tab[data-aba]").forEach(function (t) {
+  t.addEventListener("click", function () { trocarAba(t.getAttribute("data-aba")); });
+});
+
+/* ================= Pedidos ================= */
+var pedidos = [];       // { id, numero, itens:{produtoId:qtd}, pagamento, criadoEm, ultimoToque, pausado }
+var pedidoAtivoId = null;
+var proximoNumero = 1;
+function novoPedido() {
+  var p = { id: "ped" + Date.now() + Math.floor(Math.random() * 10000), numero: proximoNumero++, itens: {}, pagamento: "Pix", criadoEm: Date.now(), ultimoToque: Date.now(), pausado: false };
+  pedidos.push(p);
+  pedidoAtivoId = p.id;
+  return p;
+}
+function pedidoAtivo() {
+  for (var i = 0; i < pedidos.length; i++) if (pedidos[i].id === pedidoAtivoId) return pedidos[i];
+  return pedidos.length ? pedidos[0] : novoPedido();
+}
+function totalPedido(p) {
+  var total = 0;
+  Object.keys(p.itens).forEach(function (pid) {
+    var prod = produtos[pid];
+    if (prod) total += prod.preco * p.itens[pid];
+  });
+  return total;
+}
+function qtdItens(p) {
+  var n = 0;
+  Object.keys(p.itens).forEach(function (pid) { n += p.itens[pid]; });
+  return n;
+}
+function tocarPedido(p) { p.ultimoToque = Date.now(); }
+function autoSec() {
+  var s = configAtual && configAtual.autoFinalizeSec ? Number(configAtual.autoFinalizeSec) : 60;
+  return s >= 5 ? s : 60;
+}
+function renderChips() {
+  var box = $("pedidos-chips");
+  box.innerHTML = "";
+  pedidos.forEach(function (p) {
+    var b = document.createElement("button");
+    b.className = "chip" + (p.id === pedidoAtivoId ? " ativo" : "");
+    b.innerHTML = "Pedido " + p.numero + " • " + dinheiro(totalPedido(p)) +
+      (p.pausado ? " • <span class=\"pausado\">⏸️ PAUSADO</span>" : "");
+    b.addEventListener("click", function () { pedidoAtivoId = p.id; renderCaixa(); });
+    box.appendChild(b);
+  });
+}
+function produtosOrdenados() {
+  return Object.keys(produtos).map(function (id) {
+    var p = produtos[id]; p._id = id; return p;
+  }).filter(function (p) { return p.ativo !== false; })
+    .sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0) || String(a.nome).localeCompare(String(b.nome)); });
+}
+function renderProdutos() {
+  var grade = $("grade-produtos");
+  if (!grade) return;
+  var lista = produtosOrdenados();
+  if (lista.length === 0) { grade.innerHTML = ""; show("sem-produtos"); renderChips(); renderBarra(); return; }
+  hide("sem-produtos");
+  var ativo = pedidoAtivo();
+  grade.innerHTML = "";
+  lista.forEach(function (prod) {
+    var qtd = ativo.itens[prod._id] || 0;
+    var card = document.createElement("div");
+    card.className = "produto" + (qtd > 0 ? " com-itens" : "");
+    card.setAttribute("data-produto", prod._id);
+    var foto = prod.foto ? "<img src=\"" + prod.foto + "\" alt=\"\" />" : "<div class=\"sem-foto\">🍽️</div>";
+    card.innerHTML = foto +
+      (qtd > 0 ? "<div class=\"qtd\">" + qtd + "</div>" : "") +
+      (qtd > 0 ? "<button class=\"menos\" aria-label=\"Diminuir\">−</button>" : "") +
+      "<div class=\"info\"><div class=\"nome\">" + esc(prod.nome) + "</div>" +
+      "<div class=\"preco\">" + dinheiro(prod.preco) + "</div></div>";
+    card.addEventListener("click", function (ev) {
+      if (ev.target && ev.target.className === "menos") return;
+      var p = pedidoAtivo();
+      p.itens[prod._id] = (p.itens[prod._id] || 0) + 1;
+      tocarPedido(p);
+      renderCaixa();
+    });
+    var btnMenos = card.querySelector(".menos");
+    if (btnMenos) btnMenos.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      var p = pedidoAtivo();
+      var atual = p.itens[prod._id] || 0;
+      if (atual <= 1) delete p.itens[prod._id];
+      else p.itens[prod._id] = atual - 1;
+      tocarPedido(p);
+      renderCaixa();
+    });
+    grade.appendChild(card);
+  });
+  renderChips();
+  renderBarra();
+}
+function renderBarra() {
+  var p = pedidoAtivo();
+  $("barra-pedido-nome").textContent = "Pedido " + p.numero + (qtdItens(p) ? " • " + qtdItens(p) + " item(ns)" : " • vazio");
+  $("barra-total").textContent = dinheiro(totalPedido(p));
+  document.querySelectorAll(".pag").forEach(function (b) {
+    if (b.getAttribute("data-pag") === p.pagamento) b.classList.add("ativo");
+    else b.classList.remove("ativo");
+  });
+  $("btn-pausar").textContent = p.pausado ? "▶️ Retomar venda" : "⏸️ Pausar venda";
+  atualizarTimerTexto();
+}
+function renderCaixa() { renderProdutos(); }
+function atualizarTimerTexto() {
+  var el = $("barra-timer");
+  if (!el || pedidos.length === 0) return;
+  var p = pedidoAtivo();
+  if (p.pausado) { el.textContent = "⏸️ PAUSADO — não finaliza sozinho"; el.className = "timer pausado"; return; }
+  el.className = "timer";
+  if (qtdItens(p) === 0) { el.textContent = "Toque nos produtos para vender"; return; }
+  var restante = Math.max(0, autoSec() - Math.floor((Date.now() - p.ultimoToque) / 1000));
+  el.textContent = "Finaliza sozinho em " + restante + "s se ninguém mexer";
+}
+document.querySelectorAll(".pag").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var p = pedidoAtivo();
+    p.pagamento = b.getAttribute("data-pag");
+    tocarPedido(p);
+    renderBarra();
+  });
+});
+$("btn-novo-pedido").addEventListener("click", function () {
+  novoPedido();
+  renderCaixa();
+  toast("➕ Novo pedido aberto. O anterior ficou em espera.");
+});
+$("btn-pausar").addEventListener("click", function () {
+  var p = pedidoAtivo();
+  p.pausado = !p.pausado;
+  if (!p.pausado) tocarPedido(p); // retomar reinicia a contagem
+  renderCaixa();
+  toast(p.pausado ? "⏸️ Pedido " + p.numero + " pausado. O timer parou." : "▶️ Pedido " + p.numero + " retomado.");
+});
+$("btn-finalizar").addEventListener("click", function () {
+  finalizarPedido(pedidoAtivo(), "manual");
+});
+function finalizarPedido(p, origem) {
+  if (qtdItens(p) === 0) {
+    pedidos = pedidos.filter(function (x) { return x.id !== p.id; });
+    if (pedidos.length === 0) novoPedido();
+    pedidoAtivoId = pedidos[0].id;
+    renderCaixa();
+    if (origem === "manual") toast("Pedido vazio descartado.");
+    return Promise.resolve(false);
+  }
+  var agora = Date.now();
+  var itens = Object.keys(p.itens).map(function (pid) {
+    var prod = produtos[pid] || { nome: "Produto removido", preco: 0 };
+    return { produtoId: pid, nome: prod.nome, preco: prod.preco, qtd: p.itens[pid] };
+  });
+  var venda = {
+    itens: itens,
+    total: totalPedido(p),
+    pagamento: p.pagamento,
+    criadoEm: agora,
+    dia: diaDe(agora),
+    hora: horaDe(agora),
+    origem: origem
+  };
+  pedidos = pedidos.filter(function (x) { return x.id !== p.id; });
+  if (pedidos.length === 0) novoPedido();
+  if (!pedidos.some(function (x) { return x.id === pedidoAtivoId; })) pedidoAtivoId = pedidos[0].id;
+  renderCaixa();
+  return gravarVenda(venda).then(function () {
+    toast("✅ Venda de " + dinheiro(venda.total) + " registrada às " + venda.hora + (origem === "auto" ? " (automática)" : ""));
+    return true;
+  }).catch(function () {
+    toast("⚠️ Não consegui salvar a venda. Confira a internet.");
+    return false;
+  });
+}
+/* Timer: finalização automática + fechamento automático do dia */
+setInterval(function () {
+  if (!sessao) return;
+  var agora = Date.now();
+  var limite = autoSec() * 1000;
+  pedidos.slice().forEach(function (p) {
+    if (!p.pausado && agora - p.ultimoToque >= limite) finalizarPedido(p, "auto");
+  });
+  atualizarTimerTexto();
+  verificarFechamentoAutomatico();
+}, 1000);
+/* ================= Cadastro de produtos ================= */
+var editandoProdutoId = null;
+var fotoAtualDataUrl = "";
+function redimensionarFoto(arquivo, cb) {
+  var reader = new FileReader();
+  reader.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var max = 800;
+      var escala = Math.min(1, max / Math.max(img.width, img.height));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * escala);
+      canvas.height = Math.round(img.height * escala);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      cb(canvas.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = function () { cb(""); };
+    img.src = reader.result;
+  };
+  reader.onerror = function () { cb(""); };
+  reader.readAsDataURL(arquivo);
+}
+$("prod-foto").addEventListener("change", function () {
+  var arq = this.files && this.files[0];
+  if (!arq) return;
+  redimensionarFoto(arq, function (dataUrl) {
+    fotoAtualDataUrl = dataUrl;
+    $("prod-foto-preview").innerHTML = dataUrl
+      ? "<img src=\"" + dataUrl + "\" style=\"width:100%;max-height:220px;object-fit:cover;border-radius:14px\" />"
+      : "<span class=\"mini\">Não consegui ler essa foto. Tente outra.</span>";
+  });
+});
+function limparFormProduto() {
+  editandoProdutoId = null;
+  fotoAtualDataUrl = "";
+  $("prod-nome").value = ""; $("prod-preco").value = ""; $("prod-foto").value = "";
+  $("prod-foto-preview").innerHTML = "";
+  $("prod-form-titulo").textContent = "➕ Cadastrar produto";
+  hide("btn-cancelar-produto");
+  limparMsg("prod-erro");
+}
+$("btn-cancelar-produto").addEventListener("click", limparFormProduto);
+$("btn-salvar-produto").addEventListener("click", function () {
+  limparMsg("prod-erro");
+  var nome = $("prod-nome").value.trim();
+  var preco = parseFloat(String($("prod-preco").value).replace(/\./g, "").replace(",", "."));
+  if (!nome) return mostrarErro("prod-erro", "Informe o nome do produto.");
+  if (isNaN(preco) || preco <= 0) return mostrarErro("prod-erro", "Informe um preço válido, ex.: 18,00.");
+  var id = editandoProdutoId || novoId();
+  var anterior = produtos[id] || {};
+  var prod = {
+    nome: nome,
+    preco: Math.round(preco * 100) / 100,
+    foto: fotoAtualDataUrl || anterior.foto || "",
+    ativo: anterior.ativo !== false,
+    ordem: anterior.ordem || Object.keys(produtos).length,
+    criadoEm: anterior.criadoEm || Date.now()
+  };
+  gravarProduto(id, prod).then(function () {
+    toast("✅ Produto \"" + nome + "\" salvo.");
+    limparFormProduto();
+  }).catch(function () { mostrarErro("prod-erro", "Não consegui salvar. Confira a internet e tente de novo."); });
+});
+function renderListaProdutos() {
+  var box = $("lista-produtos");
+  if (!box) return;
+  var lista = Object.keys(produtos).map(function (id) { var p = produtos[id]; p._id = id; return p; })
+    .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome)); });
+  if (lista.length === 0) { box.innerHTML = "<p class=\"sub\">Nenhum produto cadastrado.</p>"; return; }
+  box.innerHTML = "";
+  lista.forEach(function (prod) {
+    var div = document.createElement("div");
+    div.className = "prod-linha";
+    div.innerHTML = (prod.foto ? "<img src=\"" + prod.foto + "\" alt=\"\" />" : "<div class=\"sem-foto\">🍽️</div>") +
+      "<div class=\"grow\"><strong>" + esc(prod.nome) + "</strong><br><span class=\"mini\">" + dinheiro(prod.preco) +
+      (prod.ativo === false ? " • desativado" : "") + "</span></div>";
+    var btnEditar = document.createElement("button");
+    btnEditar.className = "btn-mini"; btnEditar.textContent = "Editar";
+    btnEditar.addEventListener("click", function () {
+      editandoProdutoId = prod._id;
+      fotoAtualDataUrl = "";
+      $("prod-nome").value = prod.nome;
+      $("prod-preco").value = String(prod.preco).replace(".", ",");
+      $("prod-foto-preview").innerHTML = prod.foto ? "<img src=\"" + prod.foto + "\" style=\"width:100%;max-height:220px;object-fit:cover;border-radius:14px\" />" : "";
+      $("prod-form-titulo").textContent = "✏️ Editar produto";
+      show("btn-cancelar-produto");
+      window.scrollTo(0, 0);
+    });
+    var btnAtivo = document.createElement("button");
+    btnAtivo.className = "btn-mini"; btnAtivo.textContent = prod.ativo === false ? "Ativar" : "Desativar";
+    btnAtivo.addEventListener("click", function () {
+      var copia = { nome: prod.nome, preco: prod.preco, foto: prod.foto || "", ativo: prod.ativo === false, ordem: prod.ordem || 0, criadoEm: prod.criadoEm || Date.now() };
+      gravarProduto(prod._id, copia);
+    });
+    var btnApagar = document.createElement("button");
+    btnApagar.className = "btn-mini"; btnApagar.textContent = "Apagar";
+    btnApagar.addEventListener("click", function () {
+      if (window.confirm("Apagar o produto \"" + prod.nome + "\"? As vendas já registradas continuam nos relatórios.")) apagarProduto(prod._id);
+    });
+    div.appendChild(btnEditar); div.appendChild(btnAtivo); div.appendChild(btnApagar);
+    box.appendChild(div);
+  });
+}
+
+/* ================= Relatórios ================= */
+var periodoDias = 1;
+document.querySelectorAll("[data-periodo]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    periodoDias = Number(b.getAttribute("data-periodo"));
+    document.querySelectorAll("[data-periodo]").forEach(function (x) { x.classList.remove("ativa"); });
+    b.classList.add("ativa");
+    renderRelatorios();
+  });
+});
+function vendasDoPeriodo(dias) {
+  var hoje = diaDe(Date.now());
+  var limite = Date.now() - (dias - 1) * 24 * 60 * 60 * 1000;
+  var diaLimite = diaDe(limite);
+  return Object.keys(vendas).map(function (id) { return vendas[id]; })
+    .filter(function (v) { return v && v.dia >= diaLimite && v.dia <= hoje; })
+    .sort(function (a, b) { return b.criadoEm - a.criadoEm; });
+}
+function renderRelatorios() {
+  if (!$("rel-total")) return;
+  var lista = vendasDoPeriodo(periodoDias);
+  var total = 0, porPag = {}, porProd = {};
+  lista.forEach(function (v) {
+    total += v.total || 0;
+    porPag[v.pagamento] = (porPag[v.pagamento] || 0) + (v.total || 0);
+    (v.itens || []).forEach(function (item) {
+      if (!porProd[item.nome]) porProd[item.nome] = { qtd: 0, valor: 0 };
+      porProd[item.nome].qtd += item.qtd;
+      porProd[item.nome].valor += item.preco * item.qtd;
+    });
+  });
+  $("rel-total").textContent = dinheiro(total);
+  $("rel-qtd").textContent = lista.length;
+  $("rel-ticket").textContent = dinheiro(lista.length ? total / lista.length : 0);
+  var pagHtml = Object.keys(porPag).sort().map(function (k) {
+    return "<div class=\"linha\"><span>" + esc(k) + "</span><strong>" + dinheiro(porPag[k]) + "</strong></div>";
+  }).join("");
+  $("rel-pagamentos").innerHTML = pagHtml || "<p class=\"sub\">Sem vendas no período.</p>";
+  var prodHtml = Object.keys(porProd).sort(function (a, b) { return porProd[b].valor - porProd[a].valor; }).map(function (k) {
+    return "<div class=\"linha\"><span>" + esc(k) + " × " + porProd[k].qtd + "</span><strong>" + dinheiro(porProd[k].valor) + "</strong></div>";
+  }).join("");
+  $("rel-produtos").innerHTML = prodHtml || "<p class=\"sub\">Sem vendas no período.</p>";
+  var vendasHtml = lista.slice(0, 200).map(function (v) {
+    var itens = (v.itens || []).map(function (i) { return i.qtd + "× " + i.nome; }).join(", ");
+    return "<div class=\"venda\"><div class=\"quando\">📅 " + diaBonito(v.dia) + " às " + esc(v.hora) +
+      " • " + dinheiro(v.total) + " • " + esc(v.pagamento) +
+      (v.origem === "auto" ? " • automática" : "") + "</div>" +
+      "<div class=\"itens\">" + esc(itens) + "</div></div>";
+  }).join("");
+  $("rel-vendas").innerHTML = vendasHtml || "<p class=\"sub\">Sem vendas no período.</p>";
+}
+
+/* --- fechamento do dia --- */
+function textoRelatorioDia(dia) {
+  var lista = Object.keys(vendas).map(function (id) { return vendas[id]; })
+    .filter(function (v) { return v && v.dia === dia; })
+    .sort(function (a, b) { return a.criadoEm - b.criadoEm; });
+  var total = 0, porPag = {}, porProd = {};
+  lista.forEach(function (v) {
+    total += v.total || 0;
+    porPag[v.pagamento] = (porPag[v.pagamento] || 0) + (v.total || 0);
+    (v.itens || []).forEach(function (item) {
+      if (!porProd[item.nome]) porProd[item.nome] = { qtd: 0, valor: 0 };
+      porProd[item.nome].qtd += item.qtd;
+      porProd[item.nome].valor += item.preco * item.qtd;
+    });
+  });
+  var linhas = [];
+  linhas.push("🧾 FECHAMENTO DO DIA — Canto do Sabor");
+  linhas.push("📅 " + diaBonito(dia) + " • fechado às " + horaDe(Date.now()));
+  linhas.push("");
+  linhas.push("💰 Total vendido: " + dinheiro(total) + " (" + lista.length + " vendas)");
+  Object.keys(porPag).sort().forEach(function (k) { linhas.push("• " + k + ": " + dinheiro(porPag[k])); });
+  linhas.push("");
+  linhas.push("🍽️ Por produto:");
+  Object.keys(porProd).sort(function (a, b) { return porProd[b].valor - porProd[a].valor; }).forEach(function (k) {
+    linhas.push("• " + k + ": " + porProd[k].qtd + "× = " + dinheiro(porProd[k].valor));
+  });
+  if (lista.length) {
+    linhas.push("");
+    linhas.push("🕐 Primeira venda: " + lista[0].hora + " • Última venda: " + lista[lista.length - 1].hora);
+  }
+  return { texto: linhas.join("\n"), total: total, qtd: lista.length };
+}
+function fecharDia(origem) {
+  var abertos = pedidos.filter(function (p) { return qtdItens(p) > 0; });
+  var cadeia = Promise.resolve();
+  abertos.forEach(function (p) {
+    cadeia = cadeia.then(function () { return finalizarPedido(p, "fechamento"); });
+  });
+  return cadeia.then(function () {
+    /* pequena espera para a venda recém-gravada voltar do banco */
+    return new Promise(function (res) { setTimeout(res, MODO_LOCAL ? 50 : 1200); });
+  }).then(function () {
+    var dia = diaDe(Date.now());
+    var rel = textoRelatorioDia(dia);
+    return gravarFechamento(dia, { total: rel.total, qtdVendas: rel.qtd, fechadoEm: Date.now(), origem: origem, relatorio: rel.texto })
+      .then(function () { return rel; });
+  });
+}
+$("btn-fechar-dia").addEventListener("click", function () {
+  fecharDia("manual").then(function (rel) {
+    $("relatorio-texto").value = rel.texto;
+    show("modal-relatorio");
+  });
+});
+$("btn-fechar-modal").addEventListener("click", function () { hide("modal-relatorio"); });
+$("btn-copiar-relatorio").addEventListener("click", function () {
+  var txt = $("relatorio-texto").value;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(function () { toast("📋 Relatório copiado!"); });
+  } else {
+    $("relatorio-texto").select();
+    document.execCommand("copy");
+    toast("📋 Relatório copiado!");
+  }
+});
+$("btn-whats-relatorio").addEventListener("click", function () {
+  var txt = encodeURIComponent($("relatorio-texto").value);
+  window.open("https://wa.me/?text=" + txt, "_blank");
+});
+var fechamentoAutoTentado = "";
+function verificarFechamentoAutomatico() {
+  if (!configAtual || !configAtual.closeTime) return;
+  var agora = new Date();
+  var hhmm = pad2(agora.getHours()) + ":" + pad2(agora.getMinutes());
+  var dia = diaDe(Date.now());
+  if (hhmm >= configAtual.closeTime && !fechamentos[dia] && fechamentoAutoTentado !== dia) {
+    fechamentoAutoTentado = dia;
+    fecharDia("automatico").then(function (rel) {
+      $("relatorio-texto").value = rel.texto;
+      show("modal-relatorio");
+      toast("🌙 Fechamento automático do dia feito.");
+    });
+  }
+}
+
+/* ================= Ajustes ================= */
+function preencherAjustes() {
+  if (!configAtual) return;
+  if (document.activeElement !== $("aj-auto-sec")) $("aj-auto-sec").value = autoSec();
+  if (document.activeElement !== $("aj-close-time")) $("aj-close-time").value = configAtual.closeTime || "";
+}
+$("btn-salvar-ajustes").addEventListener("click", function () {
+  var sec = parseInt($("aj-auto-sec").value, 10);
+  if (isNaN(sec) || sec < 5) sec = 60;
+  var pub = {
+    configurado: true,
+    pinHash: configAtual.pinHash,
+    pinSalt: configAtual.pinSalt,
+    autoFinalizeSec: sec,
+    closeTime: $("aj-close-time").value || ""
+  };
+  gravarPublico(pub).then(function () {
+    var ok = $("aj-ok");
+    ok.textContent = "✅ Ajustes salvos: pedido parado finaliza em " + sec + "s" +
+      (pub.closeTime ? "; fechamento automático às " + pub.closeTime + " (com o programa aberto)." : "; fechamento automático desligado.");
+    ok.classList.remove("hidden");
+  });
+});
+$("btn-trocar-pin").addEventListener("click", function () {
+  var pin = $("aj-novo-pin").value.trim();
+  if (!/^\d{4,8}$/.test(pin)) { toast("PIN deve ter de 4 a 8 números."); return; }
+  var salt = saltAleatorio();
+  hashPin(pin, salt).then(function (pinHash) {
+    return gravarPublico({
+      configurado: true, pinHash: pinHash, pinSalt: salt,
+      autoFinalizeSec: autoSec(), closeTime: (configAtual && configAtual.closeTime) || ""
+    });
+  }).then(function () {
+    $("aj-novo-pin").value = "";
+    toast("✅ PIN do caixa trocado.");
+  });
+});
+$("btn-trocar-senha").addEventListener("click", function () {
+  var nova = $("aj-nova-senha").value;
+  var box = $("aj-senha-msg");
+  if (nova.length < 6) { box.innerHTML = "<div class=\"erro\">A nova senha precisa de pelo menos 6 caracteres.</div>"; return; }
+  trocarSenhaDono(nova).then(function () {
+    $("aj-nova-senha").value = "";
+    box.innerHTML = "<div class=\"ok\">✅ Senha do dono trocada.</div>";
+  }).catch(function (e) {
+    box.innerHTML = "<div class=\"erro\">" + esc(erroAuthAmigavel(e)) + "</div>";
+  });
+});
+
+/* ================= Início ================= */
+novoPedido();
+ouvirDados();
+if (MODO_LOCAL) { dadosChegaram = true; aoDadosMudarem(); }
+else {
+  refCaixa("publico").once("value").then(function () {
+    dadosChegaram = true; aoDadosMudarem();
+  }).catch(function () { dadosChegaram = true; aoDadosMudarem(); });
+}
+</script>
+</body>
+</html>
