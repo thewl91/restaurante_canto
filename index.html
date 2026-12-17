@@ -340,9 +340,20 @@ function ouvirDados() {
     configAtual = snap.val();
     aoDadosMudarem();
   }, function () { aoDadosMudarem(); });
-  refCaixa("produtos").on("value", function (snap) { produtos = snap.val() || {}; renderProdutos(); renderListaProdutos(); });
-  refCaixa("vendas").limitToLast(3000).on("value", function (snap) { vendas = snap.val() || {}; renderRelatorios(); });
-  refCaixa("fechamentos").on("value", function (snap) { fechamentos = snap.val() || {}; });
+  /* Produtos/vendas/fechamentos exigem login nas regras: ouvir só
+     depois de autenticar, senão o Firebase cancela o listener. */
+  if (auth) auth.onAuthStateChanged(function (user) { if (user) ouvirDadosProtegidos(); });
+}
+var ouvindoProtegidos = false;
+function ouvirDadosProtegidos() {
+  if (MODO_LOCAL || ouvindoProtegidos) return;
+  ouvindoProtegidos = true;
+  refCaixa("produtos").on("value", function (snap) { produtos = snap.val() || {}; renderProdutos(); renderListaProdutos(); },
+    function () { ouvindoProtegidos = false; });
+  refCaixa("vendas").limitToLast(3000).on("value", function (snap) { vendas = snap.val() || {}; renderRelatorios(); },
+    function () { ouvindoProtegidos = false; });
+  refCaixa("fechamentos").on("value", function (snap) { fechamentos = snap.val() || {}; },
+    function () { ouvindoProtegidos = false; });
 }
 function ouvirConfigDono() {
   if (MODO_LOCAL) return;
@@ -436,6 +447,7 @@ function trocarSenhaDono(novaSenha) {
 }
 function sair() {
   sessao = null;
+  ouvindoProtegidos = false;
   var fim = function () { mostrarTelaLogin(); };
   if (!MODO_LOCAL && auth) auth.signOut().then(fim).catch(fim);
   else fim();
@@ -810,7 +822,7 @@ $("btn-salvar-produto").addEventListener("click", function () {
   gravarProduto(id, prod).then(function () {
     toast("✅ Produto \"" + nome + "\" salvo.");
     limparFormProduto();
-  }).catch(function () { mostrarErro("prod-erro", "Não consegui salvar. Confira a internet e tente de novo."); });
+  }).catch(function (e) { mostrarErro("prod-erro", "Não consegui salvar (" + (e && e.code ? e.code : "erro") + "). Confira a internet, saia e entre de novo como dono."); });
 });
 function renderListaProdutos() {
   var box = $("lista-produtos");
