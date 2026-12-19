@@ -152,6 +152,9 @@
 
   <!-- RELATÓRIOS -->
   <div id="aba-relatorios" class="hidden">
+    <div class="card"><h2>📈 Comparativo</h2><div id="rel-comparativo"></div></div>
+    <div class="card"><h2>🏆 Destaques do período</h2><div id="rel-destaques"></div>
+      <h2 style="margin-top:14px">🕐 Vendas por horário</h2><div id="rel-horarios"></div></div>
     <div class="periodos">
       <button class="tab ativa" data-periodo="1">Hoje</button>
       <button class="tab" data-periodo="7">7 dias</button>
@@ -883,8 +886,34 @@ function vendasDoPeriodo(dias) {
     .filter(function (v) { return v && v.dia >= diaLimite && v.dia <= hoje; })
     .sort(function (a, b) { return b.criadoEm - a.criadoEm; });
 }
+function somaPeriodo(deDiasAtras, ateDiasAtras) {
+  var hoje = diaDe(Date.now());
+  var de = diaDe(Date.now() - deDiasAtras * 86400000);
+  var ate = diaDe(Date.now() - ateDiasAtras * 86400000);
+  var total = 0, qtd = 0;
+  Object.keys(vendas).forEach(function (id) {
+    var v = vendas[id];
+    if (v && v.dia >= de && v.dia <= ate) { total += v.total || 0; qtd++; }
+  });
+  return { total: total, qtd: qtd };
+}
+function linhaComparativo(rotulo, atual, anterior) {
+  var pct = anterior.total > 0 ? ((atual.total - anterior.total) / anterior.total * 100) : null;
+  var seta = pct === null ? "" : (pct >= 0 ? " 📈 +" : " 📉 ") + pct.toFixed(0) + "%";
+  return "<div class=\"linha\"><span>" + rotulo + "<br><small class=\"sub\">antes: " + dinheiro(anterior.total) +
+    " (" + anterior.qtd + " vendas)</small></span><strong>" + dinheiro(atual.total) +
+    "<br><small>" + atual.qtd + " vendas" + seta + "</small></strong></div>";
+}
+function renderComparativo() {
+  var el = $("rel-comparativo"); if (!el) return;
+  el.innerHTML =
+    linhaComparativo("Hoje × ontem", somaPeriodo(0, 0), somaPeriodo(1, 1)) +
+    linhaComparativo("7 dias × 7 anteriores", somaPeriodo(6, 0), somaPeriodo(13, 7)) +
+    linhaComparativo("30 dias × 30 anteriores", somaPeriodo(29, 0), somaPeriodo(59, 30));
+}
 function renderRelatorios() {
   if (!$("rel-total")) return;
+  renderComparativo();
   var lista = vendasDoPeriodo(periodoDias);
   var total = 0, porPag = {}, porProd = {};
   lista.forEach(function (v) {
@@ -915,6 +944,30 @@ function renderRelatorios() {
       "<div class=\"itens\">" + esc(itens) + "</div></div>";
   }).join("");
   $("rel-vendas").innerHTML = vendasHtml || "<p class=\"sub\">Sem vendas no período.</p>";
+  // destaques: mais vendido + horário de pico (no período escolhido)
+  var nomes = Object.keys(porProd).sort(function (a, b) { return porProd[b].qtd - porProd[a].qtd; });
+  var porHora = {};
+  lista.forEach(function (v) {
+    var h = parseInt(String(v.hora || "0").split(":")[0], 10);
+    if (!porHora[h]) porHora[h] = { qtd: 0, valor: 0 };
+    porHora[h].qtd++; porHora[h].valor += v.total || 0;
+  });
+  var horas = Object.keys(porHora).map(Number).sort(function (a, b) { return a - b; });
+  var pico = horas.slice().sort(function (a, b) { return porHora[b].valor - porHora[a].valor; })[0];
+  var dest = "";
+  if (nomes.length) dest += "<div class=\"linha\"><span>🥇 Mais vendido</span><strong>" + esc(nomes[0]) +
+    " × " + porProd[nomes[0]].qtd + " (" + dinheiro(porProd[nomes[0]].valor) + ")</strong></div>";
+  if (pico !== undefined) dest += "<div class=\"linha\"><span>🔥 Horário de pico</span><strong>" +
+    pico + "h às " + (pico + 1) + "h — " + porHora[pico].qtd + " vendas (" + dinheiro(porHora[pico].valor) + ")</strong></div>";
+  $("rel-destaques").innerHTML = dest || "<p class=\"sub\">Sem vendas no período.</p>";
+  var maxV = horas.reduce(function (m, h) { return Math.max(m, porHora[h].valor); }, 0);
+  $("rel-horarios").innerHTML = horas.map(function (h) {
+    var pct = maxV ? Math.round(porHora[h].valor / maxV * 100) : 0;
+    return "<div class=\"linha\"><span style=\"min-width:52px\">" + h + "h" + (h === pico ? " 🔥" : "") +
+      "</span><span style=\"flex:1;background:#eee;border-radius:6px;height:16px;margin:0 8px;overflow:hidden\">" +
+      "<span style=\"display:block;height:100%;width:" + pct + "%;background:" + (h === pico ? "#e30613" : "#f5a623") +
+      "\"></span></span><strong>" + dinheiro(porHora[h].valor) + "</strong></div>";
+  }).join("") || "<p class=\"sub\">Sem vendas no período.</p>";
 }
 
 /* --- fechamento do dia --- */
