@@ -386,6 +386,10 @@ function gravarVenda(venda) {
   }
   return refCaixa("vendas").push(venda);
 }
+function apagarVenda(id) {
+  if (MODO_LOCAL) { var d = lsLer(); if (d.vendas) delete d.vendas[id]; lsGravar(d); lsEmitir(); return Promise.resolve(); }
+  return refCaixa("vendas/" + id).remove();
+}
 function gravarFechamento(dia, dados) {
   if (MODO_LOCAL) { var d = lsLer(); d.fechamentos = d.fechamentos || {}; d.fechamentos[dia] = dados; lsGravar(d); lsEmitir(); return Promise.resolve(); }
   return refCaixa("fechamentos/" + dia).set(dados);
@@ -882,7 +886,7 @@ function vendasDoPeriodo(dias) {
   var hoje = diaDe(Date.now());
   var limite = Date.now() - (dias - 1) * 24 * 60 * 60 * 1000;
   var diaLimite = diaDe(limite);
-  return Object.keys(vendas).map(function (id) { return vendas[id]; })
+  return Object.keys(vendas).map(function (id) { var v = vendas[id]; if (v) v._id = id; return v; })
     .filter(function (v) { return v && v.dia >= diaLimite && v.dia <= hoje; })
     .sort(function (a, b) { return b.criadoEm - a.criadoEm; });
 }
@@ -941,9 +945,23 @@ function renderRelatorios() {
     return "<div class=\"venda\"><div class=\"quando\">📅 " + diaBonito(v.dia) + " às " + esc(v.hora) +
       " • " + dinheiro(v.total) + " • " + esc(v.pagamento) +
       (v.origem === "auto" ? " • automática" : "") + "</div>" +
-      "<div class=\"itens\">" + esc(itens) + "</div></div>";
+      "<div class=\"itens\">" + esc(itens) +
+      " <button class=\"btn-apagar-venda\" data-id=\"" + esc(v._id || "") +
+      "\" style=\"float:right;background:#e30613;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:700\">🗑️ Apagar</button></div></div>";
   }).join("");
   $("rel-vendas").innerHTML = vendasHtml || "<p class=\"sub\">Sem vendas no período.</p>";
+  document.querySelectorAll(".btn-apagar-venda").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var id = b.getAttribute("data-id"); var v = vendas[id];
+      if (!id || !v) return;
+      var itens = (v.itens || []).map(function (i) { return i.qtd + "× " + i.nome; }).join(", ");
+      if (!window.confirm("Apagar esta venda do relatório?\n\n" + diaBonito(v.dia) + " às " + v.hora +
+          " • " + dinheiro(v.total) + " • " + v.pagamento + "\n" + itens +
+          "\n\nEla sai de todos os totais e não tem como desfazer.")) return;
+      apagarVenda(id).then(function () { toast("🗑️ Venda apagada do relatório."); })
+        .catch(function () { toast("⚠️ Não consegui apagar. Confira a internet."); });
+    });
+  });
   // destaques: mais vendido + horário de pico (no período escolhido)
   var nomes = Object.keys(porProd).sort(function (a, b) { return porProd[b].qtd - porProd[a].qtd; });
   var porHora = {};
