@@ -161,6 +161,16 @@
       <button class="tab" data-periodo="30">30 dias</button>
     </div>
     <div class="card">
+      <h2>📅 Data específica</h2>
+      <p class="sub">Escolha um dia — ou um período de um dia até outro — pra ver o relatório daquela data.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px">
+        <label style="flex:1;min-width:140px">De<input id="rel-data-de" type="date" /></label>
+        <label style="flex:1;min-width:140px">Até<input id="rel-data-ate" type="date" /></label>
+        <button id="btn-ver-data" class="btn btn-primary" style="flex:1;min-width:140px">🔎 Ver relatório</button>
+      </div>
+      <div id="rel-data-titulo" class="ok hidden" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
       <div class="linha"><span>Total vendido</span><strong id="rel-total">R$ 0,00</strong></div>
       <div class="linha"><span>Número de vendas</span><strong id="rel-qtd">0</strong></div>
       <div class="linha"><span>Ticket médio</span><strong id="rel-ticket">R$ 0,00</strong></div>
@@ -874,14 +884,35 @@ function renderListaProdutos() {
 
 /* ================= Relatórios ================= */
 var periodoDias = 1;
+var periodoCustom = null; // {de:'AAAA-MM-DD', ate:'AAAA-MM-DD'} quando ele escolhe data específica
 document.querySelectorAll("[data-periodo]").forEach(function (b) {
   b.addEventListener("click", function () {
+    periodoCustom = null;
+    var t = $("rel-data-titulo"); if (t) t.classList.add("hidden");
     periodoDias = Number(b.getAttribute("data-periodo"));
     document.querySelectorAll("[data-periodo]").forEach(function (x) { x.classList.remove("ativa"); });
     b.classList.add("ativa");
     renderRelatorios();
   });
 });
+$("btn-ver-data").addEventListener("click", function () {
+  var de = $("rel-data-de").value;
+  var ate = $("rel-data-ate").value || de;
+  if (!de) { toast("📅 Escolha a data primeiro."); return; }
+  if (ate < de) { var tmp = de; de = ate; ate = tmp; }
+  periodoCustom = { de: de, ate: ate };
+  document.querySelectorAll("[data-periodo]").forEach(function (x) { x.classList.remove("ativa"); });
+  var t = $("rel-data-titulo");
+  t.textContent = de === ate ? ("📅 Mostrando o dia " + diaBonito(de)) :
+    ("📅 Mostrando de " + diaBonito(de) + " até " + diaBonito(ate));
+  t.classList.remove("hidden");
+  renderRelatorios();
+});
+function vendasEntre(de, ate) {
+  return Object.keys(vendas).map(function (id) { var v = vendas[id]; if (v) v._id = id; return v; })
+    .filter(function (v) { return v && v.dia >= de && v.dia <= ate; })
+    .sort(function (a, b) { return b.criadoEm - a.criadoEm; });
+}
 function vendasDoPeriodo(dias) {
   var hoje = diaDe(Date.now());
   var limite = Date.now() - (dias - 1) * 24 * 60 * 60 * 1000;
@@ -918,7 +949,7 @@ function renderComparativo() {
 function renderRelatorios() {
   if (!$("rel-total")) return;
   renderComparativo();
-  var lista = vendasDoPeriodo(periodoDias);
+  var lista = periodoCustom ? vendasEntre(periodoCustom.de, periodoCustom.ate) : vendasDoPeriodo(periodoDias);
   var total = 0, porPag = {}, porProd = {};
   lista.forEach(function (v) {
     total += v.total || 0;
