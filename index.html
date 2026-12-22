@@ -261,6 +261,27 @@
   </div>
 </div>
 
+<!-- MODAL EDITAR VENDA -->
+<div id="modal-editar-venda" class="modal hidden">
+  <div class="modal-box">
+    <h2>✏️ Editar pedido</h2>
+    <p class="sub" id="editar-quando"></p>
+    <div id="editar-itens"></div>
+    <div style="display:flex;gap:8px;margin:12px 0">
+      <select id="editar-add-produto" style="flex:1"></select>
+      <button id="btn-editar-add" class="btn btn-ghost" style="width:auto">➕ Adicionar</button>
+    </div>
+    <div class="pagamentos">
+      <button class="pag editar-pag" data-pag="Dinheiro">💵 Dinheiro</button>
+      <button class="pag editar-pag" data-pag="Pix">⚡ Pix</button>
+      <button class="pag editar-pag" data-pag="Cartão">💳 Cartão</button>
+    </div>
+    <div class="linha" style="font-size:20px"><span>Total</span><strong id="editar-total">R$ 0,00</strong></div>
+    <button id="btn-editar-salvar" class="btn btn-green">💾 Salvar alteração</button>
+    <button id="btn-editar-cancelar" class="btn btn-ghost">Cancelar</button>
+  </div>
+</div>
+
 <script>
 "use strict";
 var FIREBASE_CONFIG = { apiKey: "AIzaSyBgg_bW_Q6Zq2sK_-iWS4LNRqhFEPX-KHQ", authDomain: "golagolwl.firebaseapp.com", databaseURL: "https://golagolwl-default-rtdb.firebaseio.com", projectId: "golagolwl", storageBucket: "golagolwl.firebasestorage.app", messagingSenderId: "451164616996", appId: "1:451164616996:web:8c1b6bd3edfbe03f885bb1" };
@@ -399,6 +420,10 @@ function gravarVenda(venda) {
 function apagarVenda(id) {
   if (MODO_LOCAL) { var d = lsLer(); if (d.vendas) delete d.vendas[id]; lsGravar(d); lsEmitir(); return Promise.resolve(); }
   return refCaixa("vendas/" + id).remove();
+}
+function atualizarVenda(id, venda) {
+  if (MODO_LOCAL) { var d = lsLer(); if (d.vendas) d.vendas[id] = venda; lsGravar(d); lsEmitir(); return Promise.resolve(); }
+  return refCaixa("vendas/" + id).set(venda);
 }
 function gravarFechamento(dia, dados) {
   if (MODO_LOCAL) { var d = lsLer(); d.fechamentos = d.fechamentos || {}; d.fechamentos[dia] = dados; lsGravar(d); lsEmitir(); return Promise.resolve(); }
@@ -983,8 +1008,10 @@ function renderRelatorios() {
       " • " + dinheiro(v.total) + " • " + esc(v.pagamento) +
       (v.origem === "auto" ? " • automática" : "") + "</div>" +
       "<div class=\"itens\">" + esc(itens) +
-      " <button class=\"btn-apagar-venda\" data-id=\"" + esc(v._id || "") +
-      "\" style=\"float:right;background:#e30613;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:700\">🗑️ Apagar</button></div></div>";
+      " <span style=\"float:right\"><button class=\"btn-editar-venda\" data-id=\"" + esc(v._id || "") +
+      "\" style=\"background:#f5a623;color:#111;border:0;border-radius:8px;padding:6px 12px;font-weight:700;margin-right:6px\">✏️ Editar</button>" +
+      "<button class=\"btn-apagar-venda\" data-id=\"" + esc(v._id || "") +
+      "\" style=\"background:#e30613;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:700\">🗑️ Apagar</button></span></div></div>";
   }).join("");
   $("rel-vendas").innerHTML = vendasHtml || "<p class=\"sub\">Sem vendas no período.</p>";
   document.querySelectorAll(".btn-apagar-venda").forEach(function (b) {
@@ -998,6 +1025,9 @@ function renderRelatorios() {
       apagarVenda(id).then(function () { toast("🗑️ Venda apagada do relatório."); })
         .catch(function () { toast("⚠️ Não consegui apagar. Confira a internet."); });
     });
+  });
+  document.querySelectorAll(".btn-editar-venda").forEach(function (b) {
+    b.addEventListener("click", function () { abrirEditarVenda(b.getAttribute("data-id")); });
   });
   // destaques: mais vendido + horário de pico (no período escolhido)
   var nomes = Object.keys(porProd).sort(function (a, b) { return porProd[b].qtd - porProd[a].qtd; });
@@ -1024,6 +1054,73 @@ function renderRelatorios() {
       "\"></span></span><strong>" + dinheiro(porHora[h].valor) + "</strong></div>";
   }).join("") || "<p class=\"sub\">Sem vendas no período.</p>";
 }
+
+/* --- editar venda do relatório --- */
+var editandoVendaId = null, editandoItens = [], editandoPagamento = "Pix";
+function abrirEditarVenda(id) {
+  var v = vendas[id]; if (!id || !v) return;
+  editandoVendaId = id;
+  editandoItens = (v.itens || []).map(function (i) {
+    return { produtoId: i.produtoId || "", nome: i.nome, preco: i.preco, qtd: i.qtd };
+  });
+  editandoPagamento = v.pagamento || "Pix";
+  $("editar-quando").textContent = "📅 " + diaBonito(v.dia) + " às " + v.hora + " (dia e horário não mudam)";
+  var sel = $("editar-add-produto");
+  sel.innerHTML = Object.keys(produtos).map(function (pid) {
+    var pr = produtos[pid];
+    return "<option value=\"" + esc(pid) + "\">" + esc(pr.nome) + " — " + dinheiro(pr.preco) + "</option>";
+  }).join("") || "<option value=\"\">Sem produtos cadastrados</option>";
+  renderEditarVenda();
+  show("modal-editar-venda");
+}
+function renderEditarVenda() {
+  var total = 0;
+  $("editar-itens").innerHTML = editandoItens.map(function (i, idx) {
+    total += i.preco * i.qtd;
+    return "<div class=\"linha\"><span>" + esc(i.nome) + " (" + dinheiro(i.preco) + ")</span>" +
+      "<span><button class=\"btn-mini editar-menos\" data-idx=\"" + idx + "\">−</button> <strong>" + i.qtd + "</strong> " +
+      "<button class=\"btn-mini editar-mais\" data-idx=\"" + idx + "\">+</button> " + dinheiro(i.preco * i.qtd) + "</span></div>";
+  }).join("") || "<p class=\"sub\">Sem itens — adicione um produto abaixo.</p>";
+  $("editar-total").textContent = dinheiro(total);
+  document.querySelectorAll(".editar-pag").forEach(function (b) {
+    b.classList.toggle("ativo", b.getAttribute("data-pag") === editandoPagamento);
+  });
+  document.querySelectorAll(".editar-mais").forEach(function (b) {
+    b.addEventListener("click", function () { editandoItens[Number(b.getAttribute("data-idx"))].qtd++; renderEditarVenda(); });
+  });
+  document.querySelectorAll(".editar-menos").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var i = editandoItens[Number(b.getAttribute("data-idx"))];
+      i.qtd--; if (i.qtd <= 0) editandoItens.splice(Number(b.getAttribute("data-idx")), 1);
+      renderEditarVenda();
+    });
+  });
+}
+document.querySelectorAll(".editar-pag").forEach(function (b) {
+  b.addEventListener("click", function () { editandoPagamento = b.getAttribute("data-pag"); renderEditarVenda(); });
+});
+$("btn-editar-add").addEventListener("click", function () {
+  var pid = $("editar-add-produto").value; var pr = produtos[pid]; if (!pr) return;
+  var achou = null;
+  editandoItens.forEach(function (i) { if (i.produtoId === pid) achou = i; });
+  if (achou) achou.qtd++;
+  else editandoItens.push({ produtoId: pid, nome: pr.nome, preco: pr.preco, qtd: 1 });
+  renderEditarVenda();
+});
+$("btn-editar-cancelar").addEventListener("click", function () { hide("modal-editar-venda"); });
+$("btn-editar-salvar").addEventListener("click", function () {
+  var v = vendas[editandoVendaId]; if (!v) return;
+  if (!editandoItens.length) { toast("⚠️ O pedido precisa de pelo menos um item (ou apague a venda)."); return; }
+  var total = 0;
+  editandoItens.forEach(function (i) { total += i.preco * i.qtd; });
+  var nova = {};
+  Object.keys(v).forEach(function (k) { if (k !== "_id") nova[k] = v[k]; });
+  nova.itens = editandoItens; nova.total = total; nova.pagamento = editandoPagamento;
+  nova.editadaEm = Date.now();
+  atualizarVenda(editandoVendaId, nova).then(function () {
+    hide("modal-editar-venda"); toast("✏️ Pedido atualizado: " + dinheiro(total) + " (" + editandoPagamento + ").");
+  }).catch(function () { toast("⚠️ Não consegui salvar. Confira a internet."); });
+});
 
 /* --- fechamento do dia --- */
 function textoRelatorioDia(dia) {
