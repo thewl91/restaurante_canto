@@ -490,6 +490,10 @@ function mostrarApp() {
 }
 function aoDadosMudarem() {
   renderProdutos(); renderListaProdutos(); renderRelatorios(); preencherAjustes();
+  /* Se a tela de configuração apareceu só porque o banco demorou e agora
+     chegou a confirmação de que já está configurado, vai pro login. */
+  if (configAtual && configAtual.configurado &&
+      !$("screen-setup").classList.contains("hidden")) { mostrarTelaLogin(); return; }
   if (!primeiraCarga) return;
   /* Decide a primeira tela só depois de saber se já foi configurado.
      No Firebase, espera a primeira leitura de /caixa/publico. */
@@ -500,8 +504,10 @@ function aoDadosMudarem() {
 }
 var dadosChegaram = false;
 setTimeout(function () {
-  /* Se o banco não responder em 6s, mostra a tela mesmo assim. */
-  if (primeiraCarga) { dadosChegaram = true; aoDadosMudarem(); }
+  /* Se o banco não responder em 6s, NÃO mostra a configuração (o caixa já
+     pode estar configurado e o banco só demorou): mostra o login, e quando
+     a leitura chegar a tela se corrige sozinha. */
+  if (primeiraCarga) { primeiraCarga = false; mostrarTelaLogin(); }
 }, 6000);
 
 /* --- primeira abertura --- */
