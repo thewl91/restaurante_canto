@@ -1052,7 +1052,16 @@ function textoRelatorioDia(dia) {
     linhas.push("• " + k + ": " + porProd[k].qtd + "× = " + dinheiro(porProd[k].valor));
   });
   if (lista.length) {
+    var porHora = {};
+    lista.forEach(function (v) {
+      var h = new Date(v.criadoEm).getHours();
+      if (!porHora[h]) porHora[h] = { qtd: 0, valor: 0 };
+      porHora[h].qtd++; porHora[h].valor += v.total || 0;
+    });
+    var pico = Object.keys(porHora).sort(function (a, b) { return porHora[b].valor - porHora[a].valor; })[0];
     linhas.push("");
+    linhas.push("🔥 Horário que mais vendeu: " + pico + "h às " + (Number(pico) + 1) + "h — " +
+      porHora[pico].qtd + " vendas (" + dinheiro(porHora[pico].valor) + ")");
     linhas.push("🕐 Primeira venda: " + lista[0].hora + " • Última venda: " + lista[lista.length - 1].hora);
   }
   return { texto: linhas.join("\n"), total: total, qtd: lista.length };
