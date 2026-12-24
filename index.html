@@ -611,6 +611,7 @@ $("btn-esqueci").addEventListener("click", function () {
 $("btn-sair").addEventListener("click", sair);
 
 /* --- abas --- */
+var abaAtual = "caixa";
 function trocarAba(aba) {
   var tabs = document.querySelectorAll("#app-tabs .tab[data-aba]");
   for (var i = 0; i < tabs.length; i++) {
@@ -620,7 +621,8 @@ function trocarAba(aba) {
   ["caixa", "relatorios", "produtos", "ajustes"].forEach(function (a) {
     if (a === aba) show("aba-" + a); else hide("aba-" + a);
   });
-  if (aba === "caixa") show("barra-pedido"); else hide("barra-pedido");
+  abaAtual = aba;
+  renderBarra();
   if (aba === "relatorios") renderRelatorios();
 }
 document.querySelectorAll("#app-tabs .tab[data-aba]").forEach(function (t) {
@@ -720,6 +722,8 @@ function renderProdutos() {
 }
 function renderBarra() {
   var p = pedidoAtivo();
+  // menu de pagamento/valor so aparece depois de clicar num produto
+  if (abaAtual === "caixa" && qtdItens(p) > 0) show("barra-pedido"); else hide("barra-pedido");
   $("barra-pedido-nome").textContent = "Pedido " + p.numero + (qtdItens(p) ? " • " + qtdItens(p) + " item(ns)" : " • vazio");
   $("barra-total").textContent = dinheiro(totalPedido(p));
   document.querySelectorAll(".pag").forEach(function (b) {
