@@ -1077,7 +1077,11 @@ function renderEditarVenda() {
   var total = 0;
   $("editar-itens").innerHTML = editandoItens.map(function (i, idx) {
     total += i.preco * i.qtd;
-    return "<div class=\"linha\"><span>" + esc(i.nome) + " (" + dinheiro(i.preco) + ")</span>" +
+    var opcoes = Object.keys(produtos).map(function (pid) {
+      var pr = produtos[pid];
+      return "<option value=\"" + esc(pid) + "\"" + (pid === i.produtoId ? " selected" : "") + ">" + esc(pr.nome) + " — " + dinheiro(pr.preco) + "</option>";
+    }).join("");
+    return "<div class=\"linha\"><span><select class=\"editar-trocar\" data-idx=\"" + idx + "\" title=\"Trocar o produto\">" + opcoes + "</select></span>" +
       "<span><button class=\"btn-mini editar-menos\" data-idx=\"" + idx + "\">−</button> <strong>" + i.qtd + "</strong> " +
       "<button class=\"btn-mini editar-mais\" data-idx=\"" + idx + "\">+</button> " + dinheiro(i.preco * i.qtd) + "</span></div>";
   }).join("") || "<p class=\"sub\">Sem itens — adicione um produto abaixo.</p>";
@@ -1087,6 +1091,23 @@ function renderEditarVenda() {
   });
   document.querySelectorAll(".editar-mais").forEach(function (b) {
     b.addEventListener("click", function () { editandoItens[Number(b.getAttribute("data-idx"))].qtd++; renderEditarVenda(); });
+  });
+  document.querySelectorAll(".editar-trocar").forEach(function (sel) {
+    sel.addEventListener("change", function () {
+      var idx = Number(sel.getAttribute("data-idx"));
+      var pr = produtos[sel.value]; if (!pr) return;
+      var item = editandoItens[idx];
+      item.produtoId = sel.value; item.nome = pr.nome; item.preco = pr.preco;
+      // se ja existe outro item do mesmo produto, junta as quantidades
+      for (var j = editandoItens.length - 1; j >= 0; j--) {
+        if (j !== idx && editandoItens[j].produtoId === item.produtoId) {
+          item.qtd += editandoItens[j].qtd;
+          editandoItens.splice(j, 1);
+        }
+      }
+      renderEditarVenda();
+      toast("🔄 Produto trocado para " + pr.nome + " (" + dinheiro(pr.preco) + ").");
+    });
   });
   document.querySelectorAll(".editar-menos").forEach(function (b) {
     b.addEventListener("click", function () {
